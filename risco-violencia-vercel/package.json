@@ -1,0 +1,12 @@
+{
+  "name": "formulario-risco-violencia",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Formulário de Avaliação de Risco — Violência Doméstica e Familiar contra a Mulher",
+  "dependencies": {
+    "bcryptjs": "^2.4.3"
+  },
+  "engines": {
+    "node": "18.x"
+  }
+}

@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Formulário de Avaliação de Risco — Violência Doméstica</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+  body { font-family: -apple-system, Segoe UI, Roboto, sans-serif; }
+  table { border-collapse: collapse; width:100%; }
+  th, td { padding:8px 10px; border-bottom:1px solid #e5e7eb; font-size:13px; text-align:left; }
+  th { background:#f8fafc; font-weight:600; color:#475569; }
+</style>
+</head>
+<body class="bg-slate-100 text-slate-800">
+<div id="app"></div>
+
+<script>
+// ============================================================
+// DEFINIÇÃO DAS PERGUNTAS
+// (texto e opções reproduzidos fielmente do Formulário Nacional de
+// Avaliação de Risco — CNJ, mantendo apenas o campo Nome da Vítima)
+// ============================================================
+const BLOCOS = [
+  { titulo: 'Bloco I - Histórico de Violência', perguntas: [
+    { id: 'q1', tipo: 'checkbox', texto: '1. O(A) agressor(a) já ameaçou você ou algum familiar com a finalidade de atingi-la?', opcoes: ['Sim, utilizando arma de fogo','Sim, utilizando faca','Sim, de outra forma','Não'] },
+    { id: 'q2', tipo: 'checkbox', texto: '2. O(A) agressor(a) já praticou alguma(s) destas agressões físicas contra você?', opcoes: ['Queimadura','Enforcamento','Sufocamento','Tiro','Afogamento','Facada','Paulada','Nenhuma das agressões acima'] },
+    { id: 'q3', tipo: 'checkbox', texto: '3. O(A) agressor(a) já praticou alguma(s) destas outras agressões físicas contra você?', opcoes: ['Socos','Chutes','Tapas','Empurrões','Puxões de Cabelo','Nenhuma das agressões acima'] },
+    { id: 'q4', tipo: 'radio', texto: '4. O(A) agressor(a) já obrigou você a fazer sexo ou a praticar atos sexuais contra sua vontade?', opcoes: ['Sim','Não'] },
+    { id: 'q5', tipo: 'checkbox', texto: '5. O(A) agressor(a) já teve algum destes comportamentos?', opcoes: ["Disse algo parecido com a frase: 'se não for minha, não será de mais ninguém'","Perturbou, perseguiu ou vigiou você nos locais em que frequenta","Proibiu você de visitar familiares ou amigos","Proibiu você de trabalhar ou estudar","Fez telefonemas, enviou mensagens pelo celular ou e-mails de forma insistente","Impediu você de ter acesso a dinheiro, conta bancária ou outros bens (como documentos pessoais, carro)","Teve outros comportamentos de ciúme excessivo e de controle sobre você","Nenhum dos comportamentos acima listados"] },
+    { id: 'q6', tipo: 'radio', texto: '6. Você já registrou ocorrência policial ou formulou pedido de medida protetiva de urgência envolvendo essa mesma pessoa?', opcoes: ['Sim','Não'] },
+    { id: 'q7', tipo: 'radio', texto: '7. As ameaças ou agressões físicas do(a) agressor(a) contra você se tornaram mais frequentes ou mais graves nos últimos meses?', opcoes: ['Sim','Não'] },
+  ]},
+  { titulo: 'Bloco II - Sobre o(a) Agressor(a)', perguntas: [
+    { id: 'q8', tipo: 'checkbox', texto: '8. O(A) agressor(a) faz uso abusivo de álcool ou de drogas?', opcoes: ['Sim, de álcool','Sim, de drogas','Não','Não sei'] },
+    { id: 'q9', tipo: 'radio', texto: '9. O(A) agressor(a) tem alguma doença mental comprovada por avaliação médica?', opcoes: ['Sim e faz uso de medicação','Sim e não faz uso de medicação','Não','Não sei'] },
+    { id: 'q10', tipo: 'radio', texto: '10. O(A) agressor(a) já descumpriu medida protetiva anteriormente?', opcoes: ['Sim','Não'] },
+    { id: 'q11', tipo: 'radio', texto: '11. O(A) agressor(a) já tentou suicídio ou falou em suicidar-se?', opcoes: ['Sim','Não'] },
+    { id: 'q12', tipo: 'radio', texto: '12. O(A) agressor(a) está desempregado ou tem dificuldades financeiras?', opcoes: ['Sim','Não','Não sei'] },
+    { id: 'q13', tipo: 'radio', texto: '13. O(A) agressor(a) tem acesso a armas de fogo?', opcoes: ['Sim','Não','Não sei'] },
+    { id: 'q14', tipo: 'radio', texto: '14. O(A) agressor(a) já ameaçou ou agrediu seus filhos, outros familiares, amigos, colegas de trabalho, pessoas desconhecidas ou animais de estimação?', opcoes: ['Sim','Não','Não sei'] },
+  ]},
+  { titulo: 'Bloco III - Sobre Você', perguntas: [
+    { id: 'q15', tipo: 'radio', texto: '15. Você se separou recentemente do(a) agressor(a) ou tentou se separar?', opcoes: ['Sim','Não'] },
+    { id: 'q16', tipo: 'radio', texto: '16. Você tem filhos?', opcoes: ['Sim, com o agressor','Sim, de outro relacionamento','Não'] },
+    { id: 'q17', tipo: 'radio', texto: '17. Você está vivendo algum conflito com o(a) agressor(a) em relação à guarda do(s) filho(s), visitas ou pagamento de pensão?', opcoes: ['Sim','Não','Não tenho filhos com o(a) agressor(a)'] },
+    { id: 'q18', tipo: 'radio', texto: '18. Seu(s) filho(s) já presenciaram ato(s) de violência do(a) agressor(a) contra você?', opcoes: ['Sim','Não'] },
+    { id: 'q19', tipo: 'radio', texto: '19. Você sofreu algum tipo de violência durante a gravidez ou nos três meses posteriores ao parto?', opcoes: ['Sim','Não'] },
+    { id: 'q20', tipo: 'radio', texto: '20. Se você está em um novo relacionamento, percebeu que as ameaças ou as agressões físicas aumentaram em razão disso?', opcoes: ['Sim','Não'] },
+    { id: 'q21', tipo: 'radio', texto: '21. Você possui alguma deficiência ou é portadora de doenças degenerativas que acarretam condição limitante ou de vulnerabilidade física ou mental?', opcoes: ['Sim','Não'] },
+    { id: 'q22', tipo: 'radio', texto: '22. Com qual cor/raça você se identifica?', opcoes: ['Branca','Preta','Parda','Amarela/Oriental','Indígena'] },
+  ]},
+  { titulo: 'Bloco IV - Outras Informações Importantes', perguntas: [
+    { id: 'q23', tipo: 'radio', texto: '23. Você considera que mora em bairro, comunidade, área rural ou local de risco de violência?', opcoes: ['Sim','Não','Não sei'] },
+    { id: 'q24', tipo: 'radio', texto: '24. Você se considera dependente financeiramente do(a) agressor(a)?', opcoes: ['Sim','Não'] },
+    { id: 'q25', tipo: 'radio', texto: '25. Você quer e aceita abrigamento temporário?', opcoes: ['Sim','Não'] },
+  ]},
+];
+const TODAS_PERGUNTAS = BLOCOS.flatMap(b => b.perguntas);
+
+// ============================================================
+// ESTADO
+// ============================================================
+const state = {
+  user: JSON.parse(localStorage.getItem('sessionAdmin') || 'null'),
+  route: location.hash || '#/formulario',
+};
+const $app = document.getElementById('app');
+function navigate(r) { location.hash = r; }
+window.addEventListener('hashchange', () => { state.route = location.hash; render(); });
+function saveSession(user) { state.user = user; localStorage.setItem('sessionAdmin', JSON.stringify(user)); }
+function logout() { state.user = null; localStorage.removeItem('sessionAdmin'); navigate('#/admin-login'); }
+
+async function api(path, opts = {}) {
+  const res = await fetch(path, {
+    ...opts,
+    headers: { 'Content-Type': 'application/json', ...(opts.headers || {}) },
+    body: opts.body ? JSON.stringify(opts.body) : undefined,
+  });
+  const data = await res.json().catch(() => ({ ok: false, message: 'Resposta inválida do servidor' }));
+  if (!res.ok || data.ok === false) throw new Error(data.message || 'Erro na requisição');
+  return data;
+}
+
+// ============================================================
+// HASH DO DISPOSITIVO (client-side, sem dados sensíveis)
+// ============================================================
+async function generateDeviceHash() {
+  const parts = [
+    navigator.userAgent, navigator.platform, navigator.language,
+    screen.width + 'x' + screen.height, screen.colorDepth,
+    Intl.DateTimeFormat().resolvedOptions().timeZone, new Date().getTimezoneOffset(),
+    navigator.hardwareConcurrency || '', navigator.deviceMemory || '',
+    navigator.maxTouchPoints || '', navigator.vendor || '',
+  ].join('|');
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(parts));
+  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+// ============================================================
+// GERAÇÃO DO PDF
+// ============================================================
+async function gerarPDF(victimName, answers, deviceHash) {
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF();
+  let y = 18;
+  doc.setFontSize(16); doc.setFont(undefined, 'bold');
+  doc.text('Formulário de Avaliação de Risco', 105, y, { align: 'center' }); y += 7;
+  doc.setFontSize(11); doc.setFont(undefined, 'normal');
+  doc.text('Violência Doméstica e Familiar contra a Mulher', 105, y, { align: 'center' }); y += 6;
+  doc.setFontSize(9);
+  doc.text('Conselho Nacional de Justiça (CNJ)', 105, y, { align: 'center' }); y += 10;
+
+  doc.setFontSize(10); doc.setFont(undefined, 'bold');
+  doc.text('Nome da Vítima:', 14, y); doc.setFont(undefined, 'normal');
+  doc.text(victimName, 55, y); y += 8;
+
+  BLOCOS.forEach(bloco => {
+    if (y > 270) { doc.addPage(); y = 18; }
+    doc.setFont(undefined, 'bold'); doc.setFontSize(11);
+    doc.text(bloco.titulo, 14, y); y += 6;
+    doc.setFont(undefined, 'normal'); doc.setFontSize(9);
+
+    bloco.perguntas.forEach(p => {
+      const respostaBruta = answers[p.id];
+      const resposta = Array.isArray(respostaBruta) ? (respostaBruta.length ? respostaBruta.join(', ') : '(sem resposta)') : (respostaBruta || '(sem resposta)');
+      const linhasPergunta = doc.splitTextToSize(p.texto, 180);
+      if (y + linhasPergunta.length * 4 + 6 > 285) { doc.addPage(); y = 18; }
+      doc.setFont(undefined, 'bold');
+      doc.text(linhasPergunta, 14, y); y += linhasPergunta.length * 4;
+      doc.setFont(undefined, 'normal');
+      const linhasResposta = doc.splitTextToSize('Resposta: ' + resposta, 176);
+      doc.text(linhasResposta, 18, y); y += linhasResposta.length * 4 + 3;
+    });
+    y += 3;
+  });
+
+  if (y > 260) { doc.addPage(); y = 18; }
+  y += 4;
+  doc.setDrawColor(200); doc.line(14, y, 196, y); y += 6;
+  doc.setFont(undefined, 'bold'); doc.setFontSize(9);
+  doc.text('SEGURANÇA E INTEGRIDADE', 14, y); y += 5;
+  doc.setFont(undefined, 'normal'); doc.setFontSize(8);
+  doc.text(`Gerado em: ${new Date().toLocaleString('pt-BR')}`, 14, y); y += 4;
+  doc.text(doc.splitTextToSize(`Hash do Dispositivo: ${deviceHash}`, 180), 14, y); y += 8;
+
+  return doc;
+}
+async function pdfToBase64(doc) {
+  const dataUri = doc.output('datauristring');
+  return dataUri.split(',')[1];
+}
+async function sha256Hex(buffer) {
+  const h = await crypto.subtle.digest('SHA-256', buffer);
+  return Array.from(new Uint8Array(h)).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+// ============================================================
+// TELA: FORMULÁRIO PÚBLICO
+// ============================================================
+function renderFormulario() {
+  $app.innerHTML = `
+  <div class="min-h-screen py-10 px-4">
+    <div class="max-w-3xl mx-auto">
+      <div class="text-center mb-6">
+        <h1 class="text-2xl font-bold">Formulário de Avaliação de Risco</h1>
+        <p class="text-slate-600">Violência Doméstica e Familiar contra a Mulher</p>
+        <p class="text-sm text-slate-400">Conselho Nacional de Justiça (CNJ)</p>
+      </div>
+
+      <form id="riscoForm" class="space-y-5">
+        <div class="bg-white rounded-xl shadow-sm p-5">
+          <h3 class="font-semibold mb-1">Identificação da Vítima</h3>
+          <p class="text-xs text-slate-500 mb-3">Apenas o nome é necessário para este formulário</p>
+          <label class="text-sm font-medium">Nome da Vítima *</label>
+          <input name="victimName" required class="mt-1 w-full border rounded-lg px-3 py-2" placeholder="Digite o nome completo"/>
+        </div>
+
+        ${BLOCOS.map(bloco => `
+          <div class="bg-white rounded-xl shadow-sm p-5">
+            <h3 class="font-semibold mb-4 border-b pb-2">${bloco.titulo}</h3>
+            <div class="space-y-5">
+              ${bloco.perguntas.map(p => `
+                <div>
+                  <p class="text-sm font-medium mb-2">${p.texto}</p>
+                  <div class="space-y-1.5 pl-1">
+                    ${p.opcoes.map((op, i) => `
+                      <label class="flex items-center gap-2 text-sm text-slate-700">
+                        <input type="${p.tipo}" name="${p.id}" value="${op.replace(/"/g,'&quot;')}" ${p.tipo === 'radio' ? 'required' : ''} class="rounded"/>
+                        ${op}
+                      </label>`).join('')}
+                  </div>
+                </div>`).join('')}
+            </div>
+          </div>`).join('')}
+
+        <p id="formError" class="text-red-600 text-sm hidden bg-red-50 border border-red-200 rounded-lg p-3"></p>
+        <button id="submitBtn" class="w-full bg-blue-700 hover:bg-blue-800 text-white rounded-lg py-3 font-medium">Enviar Formulário</button>
+      </form>
+
+      <div class="text-center mt-6">
+        <button onclick="navigate('#/admin-login')" class="text-xs text-slate-400 hover:underline">Acesso administrativo</button>
+      </div>
+    </div>
+  </div>`;
+
+  document.getElementById('riscoForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById('submitBtn');
+    const errEl = document.getElementById('formError');
+    errEl.classList.add('hidden');
+
+    const fd = new FormData(e.target);
+    const victimName = fd.get('victimName');
+    const answers = {};
+    TODAS_PERGUNTAS.forEach(p => {
+      if (p.tipo === 'checkbox') answers[p.id] = fd.getAll(p.id);
+      else answers[p.id] = fd.get(p.id) || null;
+    });
+
+    btn.disabled = true;
+    btn.textContent = 'Enviando...';
+    try {
+      const deviceHash = await generateDeviceHash();
+      const doc = await gerarPDF(victimName, answers, deviceHash);
+      const pdfBase64 = await pdfToBase64(doc);
+
+      await api('/api/submit', { method: 'POST', body: { victimName, answers, deviceHash, pdfBase64 } });
+
+      doc.save(`avaliacao-risco-${victimName.replace(/\s+/g, '-')}.pdf`);
+
+      $app.innerHTML = `
+        <div class="min-h-screen flex items-center justify-center px-4">
+          <div class="bg-white rounded-xl shadow-sm p-8 max-w-md text-center">
+            <div class="text-4xl mb-3">✅</div>
+            <h2 class="text-xl font-bold mb-2">Formulário enviado com sucesso</h2>
+            <p class="text-slate-500 text-sm">O relatório em PDF foi baixado no seu dispositivo e encaminhado para a equipe responsável.</p>
+          </div>
+        </div>`;
+    } catch (err) {
+      errEl.textContent = 'Erro ao enviar: ' + err.message;
+      errEl.classList.remove('hidden');
+      btn.disabled = false;
+      btn.textContent = 'Enviar Formulário';
+      window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+    }
+  });
+}
+
+// ============================================================
+// TELA: LOGIN ADMINISTRATIVO
+// ============================================================
+function renderAdminLogin() {
+  $app.innerHTML = `
+  <div class="min-h-screen flex items-center justify-center bg-gradient-to-b from-[#1a0b2e] to-[#2c1250] px-4">
+    <div class="bg-[#20123f] border border-purple-500/30 rounded-2xl shadow-xl w-full max-w-md p-8 text-white">
+      <h2 class="text-xl font-bold text-center">Painel Administrativo</h2>
+      <p class="text-purple-200 text-center text-sm mb-6">Avaliação de Risco — Violência Doméstica</p>
+      <form id="adminLoginForm" class="space-y-4">
+        <div>
+          <label class="text-sm">Nome do Administrador</label>
+          <input name="nome" required class="mt-1 w-full bg-[#150c2b] border border-purple-500/30 rounded-lg px-3 py-2"/>
+        </div>
+        <div>
+          <label class="text-sm">Senha de Acesso</label>
+          <input name="senha" type="password" required class="mt-1 w-full bg-[#150c2b] border border-purple-500/30 rounded-lg px-3 py-2"/>
+        </div>
+        <p id="err" class="text-red-400 text-sm hidden"></p>
+        <button class="w-full bg-purple-600 hover:bg-purple-500 rounded-lg py-2.5 font-medium">Acessar Painel</button>
+      </form>
+      <button onclick="navigate('#/formulario')" class="mt-6 text-sm text-purple-300 hover:underline block text-center w-full">← Voltar ao formulário</button>
+    </div>
+  </div>`;
+
+  document.getElementById('adminLoginForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    const errEl = document.getElementById('err');
+    errEl.classList.add('hidden');
+    try {
+      const { user } = await api('/api/admin-login', { method: 'POST', body: { nome: fd.get('nome'), senha: fd.get('senha') } });
+      saveSession(user);
+      navigate('#/admin');
+    } catch (err) {
+      errEl.textContent = err.message;
+      errEl.classList.remove('hidden');
+    }
+  });
+}
+
+// ============================================================
+// TELA: PAINEL ADMINISTRATIVO
+// ============================================================
+async function renderAdmin() {
+  if (!state.user) { navigate('#/admin-login'); return; }
+  $app.innerHTML = `
+    <div class="min-h-screen p-6">
+      <div class="max-w-5xl mx-auto">
+        <div class="flex justify-between items-center mb-6">
+          <div>
+            <h1 class="text-2xl font-bold">Painel Administrativo</h1>
+            <p class="text-slate-500 text-sm">Formulários de Avaliação de Risco recebidos</p>
+          </div>
+          <button onclick="logout()" class="text-red-600 text-sm hover:underline">Sair</button>
+        </div>
+        <div id="adminContent" class="text-slate-500">Carregando...</div>
+      </div>
+    </div>`;
+
+  try {
+    const { records } = await api('/api/submissions');
+    paintAdmin(records);
+  } catch (err) {
+    document.getElementById('adminContent').innerHTML = `<p class="text-red-600">Erro: ${err.message}</p>`;
+  }
+}
+
+function paintAdmin(records) {
+  document.getElementById('adminContent').innerHTML = `
+    <div class="bg-white rounded-xl shadow-sm overflow-x-auto">
+      <table>
+        <thead><tr><th>Nome da Vítima</th><th>Enviado em</th><th>Status do e-mail</th><th>Hash do documento</th><th>Ações</th></tr></thead>
+        <tbody>
+          ${records.map(r => `<tr>
+            <td>${r.victimName}</td>
+            <td>${new Date(r.submittedAt).toLocaleString('pt-BR')}</td>
+            <td><span class="text-xs px-2 py-0.5 rounded-full ${r.emailStatus === 'enviado' ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}">${r.emailStatus}</span></td>
+            <td class="font-mono text-xs">${(r.documentHash || '').slice(0, 16)}...</td>
+            <td class="space-x-2">
+              <button onclick='verRespostas(${JSON.stringify(r).replace(/'/g, "&apos;")})' class="text-blue-600 hover:underline text-xs">Ver respostas</button>
+              <button onclick='reenviarEmail(${JSON.stringify(r).replace(/'/g, "&apos;")})' class="text-purple-600 hover:underline text-xs">Reenviar e-mail</button>
+            </td>
+          </tr>`).join('') || `<tr><td colspan="5" class="text-center text-slate-400 py-6">Nenhum formulário recebido ainda</td></tr>`}
+        </tbody>
+      </table>
+    </div>
+    <div id="modalRoot"></div>`;
+}
+
+function verRespostas(record) {
+  const html = BLOCOS.map(bloco => `
+    <div class="mb-4">
+      <h4 class="font-semibold text-sm mb-2">${bloco.titulo}</h4>
+      ${bloco.perguntas.map(p => {
+        const resp = record.answers[p.id];
+        const respTxt = Array.isArray(resp) ? (resp.length ? resp.join(', ') : '(sem resposta)') : (resp || '(sem resposta)');
+        return `<div class="mb-2 text-sm"><p class="font-medium text-slate-700">${p.texto}</p><p class="text-slate-500 pl-2">→ ${respTxt}</p></div>`;
+      }).join('')}
+    </div>`).join('');
+
+  document.getElementById('modalRoot').innerHTML = `
+  <div class="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-xl shadow-xl w-full max-w-2xl max-h-[85vh] overflow-y-auto p-6">
+      <div class="flex justify-between items-center mb-4 sticky top-0 bg-white">
+        <h3 class="font-semibold text-lg">${record.victimName}</h3>
+        <button onclick="document.getElementById('modalRoot').innerHTML=''" class="text-slate-400 hover:text-slate-700">✕</button>
+      </div>
+      ${html}
+    </div>
+  </div>`;
+}
+
+async function reenviarEmail(record) {
+  if (!confirm('Reenviar o e-mail deste formulário?')) return;
+  try {
+    const deviceHash = record.deviceHash || await generateDeviceHash();
+    const doc = await gerarPDF(record.victimName, record.answers, deviceHash);
+    const pdfBase64 = await pdfToBase64(doc);
+    await api('/api/submissions', { method: 'POST', body: { id: record.id, pdfBase64 } });
+    alert('E-mail reenviado com sucesso.');
+    renderAdmin();
+  } catch (err) {
+    alert('Erro ao reenviar: ' + err.message);
+  }
+}
+
+// ============================================================
+// ROTEADOR
+// ============================================================
+function render() {
+  const route = state.route.split('?')[0];
+  if (route === '#/admin-login') return renderAdminLogin();
+  if (route === '#/admin') return renderAdmin();
+  return renderFormulario();
+}
+render();
+</script>
+</body>
+</html>
